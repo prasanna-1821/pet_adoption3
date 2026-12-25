@@ -2,14 +2,19 @@
 import streamlit as st
 import requests
 import os
+from PIL import Image
 
+# Page Configuration
 st.set_page_config(
     page_title="Pet Adoption",
     page_icon="🐾",
     layout="wide"
 )
 
-API_URL = "http://127.0.0.1:8000"
+API_URL = "https://pet-adoption3-3.onrender.com"
+
+# Create assets folder
+os.makedirs("assets", exist_ok=True)
 
 # Custom CSS
 st.markdown("""
@@ -20,21 +25,13 @@ st.markdown("""
 h1 {
     color: #75452e;
 }
-.pet-title {
+h2, h3 {
     color: #9b5c36;
 }
 </style>
 """, unsafe_allow_html=True)
 
-# Sidebar
-st.sidebar.title("🐾 Pet Adoption")
-page = st.sidebar.radio(
-    "Menu",
-    ["Home", "Available Pets", "Upload Pet Picture",
-     "Adoption Form", "Contact"]
-)
-
-# Pet details
+# Pet Details
 pets = [
     {
         "name": "Boomer",
@@ -54,30 +51,37 @@ pets = [
     }
 ]
 
+# Sidebar
+st.sidebar.title("🐾 Pet Adoption")
+page = st.sidebar.radio(
+    "Select Menu",
+    ["Home", "Available Pets", "Upload Pet Picture",
+     "Adoption Form", "Contact"]
+)
+
 # HOME PAGE
 if page == "Home":
 
     st.title("🐾 Welcome to Pet Adoption")
     st.subheader("Find Your Perfect Furry Friend ❤️")
 
-    st.write("""
-    Give a homeless pet a loving home.
-    Adopt a pet and make their life happier!
-    """)
+    st.write(
+        "Give a homeless pet a loving home. "
+        "Adopt a pet and make their life happier!"
+    )
 
     col1, col2 = st.columns(2)
 
     for col, pet in zip([col1, col2], pets):
         with col:
-            st.image(
-                pet["image"],
-                width=300
-            ) if os.path.exists(pet["image"]) else st.info(
-                "Upload " + pet["name"] + "'s picture."
-            )
+            if os.path.exists(pet["image"]):
+                st.image(pet["image"], width=300)
+            else:
+                st.info("Picture not uploaded yet.")
+
             st.subheader(pet["name"])
-            st.write(pet["breed"])
-            st.write(pet["age"])
+            st.write("Breed:", pet["breed"])
+            st.write("Age:", pet["age"])
 
 # AVAILABLE PETS
 elif page == "Available Pets":
@@ -87,7 +91,6 @@ elif page == "Available Pets":
     search = st.text_input("Search by pet name or breed")
 
     for pet in pets:
-
         if search.lower() in (
             pet["name"] + pet["breed"]
         ).lower():
@@ -97,6 +100,8 @@ elif page == "Available Pets":
             with col1:
                 if os.path.exists(pet["image"]):
                     st.image(pet["image"], width=250)
+                else:
+                    st.info("Pet picture unavailable.")
 
             with col2:
                 st.subheader(pet["name"])
@@ -127,18 +132,18 @@ elif page == "Upload Pet Picture":
         st.image(uploaded_file, width=300)
 
         if st.button("Upload Picture"):
-            os.makedirs("assets", exist_ok=True)
 
             filename = pet_name.lower() + ".png"
-
-            from PIL import Image
+            filepath = os.path.join("assets", filename)
 
             img = Image.open(uploaded_file).convert("RGB")
-            img.save(os.path.join("assets", filename))
+            img.save(filepath)
 
             st.success(
-                pet_name + "'s picture uploaded successfully!"
+                pet_name + "'s picture uploaded successfully! ❤️"
             )
+
+            st.rerun()
 
 # ADOPTION FORM
 elif page == "Adoption Form":
@@ -160,7 +165,9 @@ elif page == "Adoption Form":
             "Why do you want to adopt this pet?"
         )
 
-        submit = st.form_submit_button("Submit Application")
+        submit = st.form_submit_button(
+            "Submit Application"
+        )
 
         if submit:
 
@@ -181,26 +188,28 @@ elif page == "Adoption Form":
                     response = requests.post(
                         API_URL + "/adoptions",
                         json=data,
-                        timeout=5
+                        timeout=30
                     )
 
-                    if response.status_code == 200:
+                    if response.status_code in [200, 201]:
                         st.success(
                             "Application submitted successfully! ❤️"
                         )
                     else:
-                        st.error(response.text)
+                        st.error(
+                            f"Error {response.status_code}: {response.text}"
+                        )
 
-                except requests.exceptions.RequestException:
-                    st.error("Backend connection failed.")
+                except requests.exceptions.RequestException as e:
+                    st.error(f"Backend connection failed: {e}")
 
-# CONTACT
+# CONTACT PAGE
 elif page == "Contact":
 
     st.title("📞 Contact Us")
 
-    st.write("Email: petadoption@gmail.com")
-    st.write("Phone: 9876543210")
-    st.write("Location: Hyderabad, Telangana")
+    st.write("📧 Email: petadoption@gmail.com")
+    st.write("📱 Phone: 9876543210")
+    st.write("📍 Location: Hyderabad, Telangana")
 
     st.success("Adopt Don't Shop! 🐾")
